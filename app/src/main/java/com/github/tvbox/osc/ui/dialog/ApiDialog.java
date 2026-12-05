@@ -87,6 +87,34 @@ public class ApiDialog extends BaseDialog {
                 saveAndDismiss();
             }
         });
+        findViewById(R.id.apiVodHistory).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ArrayList<String> history = Hawk.get(HawkConfig.API_HISTORY, new ArrayList<String>());
+                if (history.isEmpty()) {
+                    Toast.makeText(getContext(), "点播历史为空", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String current = Hawk.get(HawkConfig.API_URL, "");
+                int idx = history.contains(current) ? history.indexOf(current) : 0;
+                ApiHistoryDialog dialog = new ApiHistoryDialog(getContext());
+                dialog.setTip("点播历史配置（选择后点确定生效）");
+                dialog.setAdapter(new ApiHistoryDialogAdapter.SelectDialogInterface() {
+                    @Override
+                    public void click(String value) {
+                        inputApi.setText(value);
+                        inputApi.setSelection(value.length());
+                        dialog.dismiss();
+                    }
+
+                    @Override
+                    public void del(String value, ArrayList<String> data) {
+                        Hawk.put(HawkConfig.API_HISTORY, data);
+                    }
+                }, history, idx);
+                dialog.show();
+            }
+        });
         findViewById(R.id.apiHistory).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

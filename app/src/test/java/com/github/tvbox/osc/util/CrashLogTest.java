@@ -53,7 +53,8 @@ public class CrashLogTest {
     public void previewLimitsLines() throws Exception {
         File dir = tmp.newFolder("crash");
         File f = CrashLog.write(dir, new RuntimeException("x"), "h", 1L);
-        assertEquals(3, CrashLog.preview(f, 3).split("\n").length);
+        // 第 3 行为空行，split 需保留末尾空串
+        assertEquals(3, CrashLog.preview(f, 3).split("\n", -1).length);
     }
 
     @Test

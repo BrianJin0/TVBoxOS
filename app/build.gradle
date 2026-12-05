@@ -96,12 +96,28 @@ android {
         }
     }
 
+    // 私有签名：仅当 CI 提供 TVBOX_KEYSTORE 时启用，本地构建行为不变
+    def releaseKeystore = System.getenv("TVBOX_KEYSTORE")
+    signingConfigs {
+        if (releaseKeystore) {
+            personal {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv("TVBOX_STORE_PASSWORD")
+                keyAlias System.getenv("TVBOX_KEY_ALIAS")
+                keyPassword System.getenv("TVBOX_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             minifyEnabled false
         }
         release {
             minifyEnabled true
+            if (releaseKeystore) {
+                signingConfig signingConfigs.personal
+            }
         }
     }
 

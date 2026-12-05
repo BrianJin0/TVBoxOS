@@ -22,6 +22,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # pyramid 模块的 Chaquopy 插件在配置阶段要求 local.properties 存在
+      - name: Create local.properties
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+
       - name: Decode keystore
         env:
           KEYSTORE_B64: ${{ secrets.TVBOX_KEYSTORE_B64 }}

@@ -8,12 +8,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Base64;
+import android.widget.Toast;
 
 import com.google.android.exoplayer2.util.UriUtil;
 import com.github.catvod.crawler.JarLoader;
 import com.github.catvod.crawler.JsLoader;
 import com.github.catvod.crawler.pyLoader;
 import com.github.catvod.crawler.Spider;
+import com.github.catvod.crawler.SpiderNull;
 import com.github.catvod.crawler.python.IPyLoader;
 import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.bean.LiveChannelGroup;
@@ -29,6 +31,8 @@ import com.github.tvbox.osc.util.AES;
 import com.github.tvbox.osc.util.AdBlocker;
 import com.github.tvbox.osc.util.DefaultConfig;
 import com.github.tvbox.osc.util.FileUtils;
+import com.github.tvbox.osc.util.LoadErrors;
+import com.github.tvbox.osc.util.ErrorInfo;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.HistoryHelper;
 import com.github.tvbox.osc.util.LOG;
@@ -229,7 +233,7 @@ public class ApiConfig {
                     callback.success();
                 } catch (Throwable th) {
                     th.printStackTrace();
-                    callback.error("配置解析失败");
+                    callback.error("配置解析失败\n" + ErrorInfo.describe(th));
                 }
             }
 
@@ -295,7 +299,7 @@ public class ApiConfig {
                     callback.success();
                 } catch (Throwable th) {
                     th.printStackTrace();
-                    callback.error("直播配置解析失败");
+                    callback.error("直播配置解析失败\n" + ErrorInfo.describe(th));
                 }
             }
 
@@ -715,6 +719,7 @@ public class ApiConfig {
 
     private void resetConfigData() {
         clearSpiderCache();
+        LoadErrors.clear();
         currentPlaySourceKey = "";
         sourceBeanList.clear();
         liveChannelGroupList.clear();
@@ -1452,6 +1457,12 @@ public class ApiConfig {
     }
 
     public Spider getCSP(SourceBean sourceBean) {
+        Spider spider = loadCSP(sourceBean);
+        if (spider instanceof SpiderNull) notifySiteLoadError(sourceBean);
+        return spider;
+    }
+
+    private Spider loadCSP(SourceBean sourceBean) {
         if (sourceBean.getApi().endsWith(".js") || sourceBean.getApi().contains(".js?")){
             currentPyKey = "";
             return jsLoader.getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt(), sourceBean.getJar());
@@ -1465,6 +1476,15 @@ public class ApiConfig {
             currentPyKey = "";
             return jarLoader.getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt(), sourceBean.getJar());
         }
+    }
+
+    /** 站点插件加载失败时给出原因（每个站点每次配置加载只提示一次）。 */
+    private void notifySiteLoadError(SourceBean sourceBean) {
+        String reason = LoadErrors.consumeOnce(sourceBean.getKey());
+        if (reason == null) return;
+        String msg = "站点「" + sourceBean.getName() + "」加载失败：" + reason;
+        LOG.e(msg);
+        new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(App.getInstance(), msg, Toast.LENGTH_LONG).show());
     }
 
     public Spider getPyCSP(String url) {

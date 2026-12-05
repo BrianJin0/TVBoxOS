@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.base;
 
 import android.app.Activity;
+import android.os.Build;
 import androidx.multidex.MultiDexApplication;
 
 import com.github.tvbox.osc.bean.VodInfo;
@@ -9,6 +10,8 @@ import com.github.tvbox.osc.callback.LoadingCallback;
 import com.github.tvbox.osc.data.AppDataManager;
 import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.util.AppManager;
+import com.github.tvbox.osc.util.CrashLog;
+import com.github.tvbox.osc.util.DefaultConfig;
 import com.github.tvbox.osc.util.EpgUtil;
 import com.github.tvbox.osc.util.FileUtils;
 import com.github.tvbox.osc.util.HawkConfig;
@@ -20,6 +23,8 @@ import com.orhanobut.hawk.Hawk;
 import com.p2p.P2PClass;
 import com.whl.quickjs.android.QuickJSLoader;
 import com.github.catvod.crawler.JsLoader;
+
+import java.io.File;
 
 import me.jessyan.autosize.AutoSizeConfig;
 import me.jessyan.autosize.unit.Subunits;
@@ -40,6 +45,8 @@ public class App extends MultiDexApplication {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        CrashLog.install(getCrashDir(), "version=" + DefaultConfig.getAppVersionName(this)
+                + "\ndevice=" + Build.MANUFACTURER + " " + Build.MODEL + "\nsdk=" + Build.VERSION.SDK_INT);
         initParams();
         // OKGo
         OkGoHelper.init(); //台标获取
@@ -59,6 +66,12 @@ public class App extends MultiDexApplication {
         PlayerHelper.init();
         QuickJSLoader.init();
         FileUtils.cleanPlayerCache();
+    }
+
+    /** 崩溃日志目录：优先外部私有目录（可 adb pull），不可用时退回内部目录。 */
+    public File getCrashDir() {
+        File dir = getExternalFilesDir("crash");
+        return dir != null ? dir : new File(getFilesDir(), "crash");
     }
 
     private void initParams() {

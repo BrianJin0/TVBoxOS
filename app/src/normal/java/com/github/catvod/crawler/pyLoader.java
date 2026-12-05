@@ -1,5 +1,7 @@
 package com.github.catvod.crawler;
 
+import com.github.tvbox.osc.util.LoadErrors;
+
 import android.util.Log;
 
 import com.github.catvod.crawler.python.IPyLoader;
@@ -26,6 +28,7 @@ public class pyLoader implements IPyLoader {
     @Override
     public Spider getSpider(String key, String cls, String ext) {
         Log.i("PyLoader", "java flavor: getSpider() called, Python is not supported.");
+        LoadErrors.record(key, "这是 Python 站点，当前为 java 版，需安装 python 版才能使用");
         return new SpiderNull();
     }
 

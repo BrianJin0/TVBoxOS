@@ -10,6 +10,8 @@ import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.server.RemoteServer;
 import com.github.tvbox.osc.util.FileUtils;
+import com.github.tvbox.osc.util.ErrorInfo;
+import com.github.tvbox.osc.util.LoadErrors;
 import com.github.tvbox.osc.util.MD5;
 import com.lzy.okgo.OkGo;
 
@@ -40,6 +42,9 @@ public class JarLoader {
     private final ConcurrentHashMap<String, Object> locks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, String> siteJarKeys = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, String> aliases = new ConcurrentHashMap<>();
+    // 失败原因：jarErrors 以 jar key 为键，downloadErrors 以缓存文件路径为键
+    private final ConcurrentHashMap<String, String> jarErrors = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, String> downloadErrors = new ConcurrentHashMap<>();
     private final ProtectedInitJar protectedInitJar = new ProtectedInitJar();
     private volatile String recent = MAIN_KEY;
 
@@ -82,7 +87,11 @@ public class JarLoader {
 
     private boolean load(String key, File file) {
         if (Thread.interrupted()) return false;
-        if (!exists(file)) return false;
+        if (!exists(file)) {
+            String reason = file == null ? null : downloadErrors.get(file.getAbsolutePath());
+            jarErrors.put(key, reason != null ? reason : "jar 文件不存在或为空");
+            return false;
+        }
         if (loaders.containsKey(key)) return true;
         try {
             file.setReadOnly();
@@ -90,16 +99,19 @@ public class JarLoader {
             DexClassLoader loader = new DexClassLoader(file.getAbsolutePath(), cachePath, cachePath, App.getInstance().getClassLoader());
             if (!invokeInit(loader, file.getAbsolutePath())) {
                 Log.i(TAG, "load error key=" + key + ", protected jar loader not bound");
+                jarErrors.put(key, "jar 初始化失败（Init 未绑定）");
                 return false;
             }
             invokeProxy(key, loader);
             invokeDanmaku(key, loader);
             injectProxyPort(loader);
             loaders.put(key, loader);
+            jarErrors.remove(key);
             Log.i(TAG, "load success key=" + key + ", file=" + file.getAbsolutePath());
             return true;
         } catch (Throwable e) {
             Log.i(TAG, "load error key=" + key + ", msg=" + e.getMessage());
+            jarErrors.put(key, "jar 加载失败：" + ErrorInfo.describe(e));
             e.printStackTrace();
             return false;
         }
@@ -199,7 +211,10 @@ public class JarLoader {
         api = api == null ? "" : api;
         ext = ext == null ? "" : ext;
         jar = jar == null ? "" : jar;
-        if (TextUtils.isEmpty(api)) return new SpiderNull();
+        if (TextUtils.isEmpty(api)) {
+            LoadErrors.record(key, "站点 api 为空");
+            return new SpiderNull();
+        }
 
         String jaKey = TextUtils.isEmpty(jar) ? MAIN_KEY : jarKey(jar);
         String spKey = jaKey + key;
@@ -219,7 +234,11 @@ public class JarLoader {
             try {
                 if (!MAIN_KEY.equals(jaKey)) parseJar(jaKey, jar);
                 DexClassLoader loader = loaders.get(jaKey);
-                if (loader == null) return new SpiderNull();
+                if (loader == null) {
+                    String reason = jarErrors.get(jaKey);
+                    LoadErrors.record(key, reason != null ? reason : "jar 未加载（地址为空或下载失败）");
+                    return new SpiderNull();
+                }
                 Spider spider = (Spider) loader.loadClass("com.github.catvod.spider." + className(api)).newInstance();
                 spider.siteKey = key;
                 spider.initApi(new SpiderApi());
@@ -229,6 +248,7 @@ public class JarLoader {
                 return spider;
             } catch (Throwable e) {
                 Log.i(TAG, "echo-getSpider error key=" + spKey + ", msg=" + e.getMessage());
+                LoadErrors.record(key, "创建爬虫 " + className(api) + " 失败：" + ErrorInfo.describe(e));
                 e.printStackTrace();
                 return new SpiderNull();
             }
@@ -321,8 +341,16 @@ public class JarLoader {
     private File download(String url, File file) {
         InputStream is = null;
         FileOutputStream os = null;
+        String path = file.getAbsolutePath();
+        downloadErrors.remove(path);
         try {
             Response response = OkGo.<File>get(url).execute();
+            // 非 2xx 时不覆盖已缓存的 jar（原逻辑会把错误页写进缓存文件，导致原本可用的 jar 失效）
+            if (!response.isSuccessful()) {
+                downloadErrors.put(path, "下载 jar 失败：HTTP " + response.code());
+                response.close();
+                return file;
+            }
             if (response.body() == null) return file;
             is = response.body().byteStream();
             os = new FileOutputStream(create(file));
@@ -334,6 +362,7 @@ public class JarLoader {
             }
             os.flush();
         } catch (Throwable e) {
+            downloadErrors.put(path, "下载 jar 失败：" + ErrorInfo.describe(e));
             e.printStackTrace();
         } finally {
             close(is);

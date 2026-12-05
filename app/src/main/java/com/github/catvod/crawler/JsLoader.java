@@ -5,7 +5,9 @@ import android.util.Log;
 
 import com.github.tvbox.osc.base.App;
 
+import com.github.tvbox.osc.util.ErrorInfo;
 import com.github.tvbox.osc.util.FileUtils;
+import com.github.tvbox.osc.util.LoadErrors;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.MD5;
 
@@ -160,6 +162,7 @@ public class JsLoader {
             return sp;
         } catch (Throwable th) {
             LOG.i("echo-getSpider-error "+th.getMessage());
+            LoadErrors.record(key, "JS 爬虫加载失败：" + ErrorInfo.describe(th));
         }
         return new SpiderNull();
     }

@@ -56,6 +56,8 @@ import com.github.tvbox.osc.util.DefaultConfig;
 import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.FileUtils;
 import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.base.App;
+import com.github.tvbox.osc.util.CrashLog;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.MD5;
 import com.github.tvbox.osc.viewmodel.SourceViewModel;
@@ -166,6 +168,34 @@ public class HomeActivity extends BaseActivity {
             useCacheConfig = bundle.getBoolean("useCache", false);
         }
         initData();
+        showLastCrashIfAny();
+    }
+
+    /** 上次异常退出时，展示崩溃摘要；完整日志在 Android/data/<包名>/files/crash/ 下。 */
+    private void showLastCrashIfAny() {
+        File dir = App.getInstance().getCrashDir();
+        File crash = CrashLog.latestUnread(dir);
+        if (crash == null) return;
+        CrashLog.markRead(dir, crash);
+        String tip = "上次异常退出，摘要如下：\n\n" + CrashLog.preview(crash, 12)
+                + "\n\n完整日志：" + crash.getAbsolutePath();
+        final TipDialog[] holder = new TipDialog[1];
+        holder[0] = new TipDialog(this, tip, "知道了", "关闭", new TipDialog.OnListener() {
+            @Override
+            public void left() {
+                holder[0].dismiss();
+            }
+
+            @Override
+            public void right() {
+                holder[0].dismiss();
+            }
+
+            @Override
+            public void cancel() {
+            }
+        });
+        holder[0].show();
     }
 
     private void initView() {

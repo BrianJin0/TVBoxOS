@@ -1,15 +1,13 @@
 package com.github.tvbox.osc.util;
 
-import java.util.Collections;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 记录站点插件加载失败原因；同一站点每次配置加载只提示一次，避免反复弹 Toast。 */
+/** 记录站点插件加载失败原因；同一站点同一原因只提示一次，避免反复弹 Toast，原因变化时再次提示。 */
 public final class LoadErrors {
     public static final String UNKNOWN = "插件加载失败（原因未知，可能是 jar/js 地址失效）";
 
     private static final ConcurrentHashMap<String, String> reasons = new ConcurrentHashMap<>();
-    private static final Set<String> reported = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>()); // newKeySet 需 API 24，minSdk 为 19
+    private static final ConcurrentHashMap<String, String> reported = new ConcurrentHashMap<>();
 
     private LoadErrors() {
     }
@@ -19,11 +17,12 @@ public final class LoadErrors {
         reasons.put(key, reason);
     }
 
-    /** 返回该站点的失败原因；已提示过则返回 null。 */
+    /** 返回该站点的失败原因；同一原因已提示过则返回 null。 */
     public static String consumeOnce(String key) {
-        if (key == null || !reported.add(key)) return null;
+        if (key == null) return null;
         String reason = reasons.get(key);
-        return reason == null ? UNKNOWN : reason;
+        if (reason == null) reason = UNKNOWN;
+        return reason.equals(reported.put(key, reason)) ? null : reason;
     }
 
     public static void clear() {

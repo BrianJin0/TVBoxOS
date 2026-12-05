@@ -36,6 +36,15 @@ public class LoadErrorsTest {
     }
 
     @Test
+    public void changedReasonIsReportedAgain() {
+        LoadErrors.record("site4", "下载 jar 失败：HTTP 404");
+        LoadErrors.consumeOnce("site4");
+        LoadErrors.record("site4", "创建爬虫 Demo 失败：ClassNotFoundException");
+        assertEquals("创建爬虫 Demo 失败：ClassNotFoundException", LoadErrors.consumeOnce("site4"));
+        assertNull(LoadErrors.consumeOnce("site4"));
+    }
+
+    @Test
     public void nullKeyIsIgnored() {
         LoadErrors.record(null, "r");
         assertNull(LoadErrors.consumeOnce(null));

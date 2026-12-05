@@ -184,13 +184,13 @@ public class JarLoader {
             } else if (TextUtils.isEmpty(md5) && exists(file) && !FileUtils.isWeekAgo(file)) {
                 load(key, file);
             } else if (source.startsWith("http")) {
-                load(key, download(source, file));
+                load(key, download(source, file, TextUtils.isEmpty(md5)));
             } else if (source.startsWith("assets")) {
                 load(key, copyAsset(source, file));
             } else if (source.startsWith("file")) {
                 load(key, local(source));
             } else if (source.startsWith("clan://")) {
-                load(key, download(clanToAddress(source), file));
+                load(key, download(clanToAddress(source), file, TextUtils.isEmpty(md5)));
             }
         }
     }
@@ -338,7 +338,8 @@ public class JarLoader {
         throw new ClassNotFoundException(name);
     }
 
-    private File download(String url, File file) {
+    /** keepCacheOnError：下载失败时是否保留旧缓存；配置了 md5 的 jar 走到这里说明缓存已校验失败，不能回退。 */
+    private File download(String url, File file, boolean keepCacheOnError) {
         InputStream is = null;
         FileOutputStream os = null;
         String path = file.getAbsolutePath();
@@ -349,6 +350,7 @@ public class JarLoader {
             if (!response.isSuccessful()) {
                 downloadErrors.put(path, "下载 jar 失败：HTTP " + response.code());
                 response.close();
+                if (!keepCacheOnError) file.delete();
                 return file;
             }
             if (response.body() == null) return file;
